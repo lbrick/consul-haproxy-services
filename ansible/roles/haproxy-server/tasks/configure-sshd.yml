@@ -1,0 +1,13 @@
+---
+- name: Change SSH port to 2222 in sshd_config
+  lineinfile:
+    path: /etc/ssh/sshd_config
+    regexp: '^#?Port '
+    line: 'Port 2222'
+    state: present
+    backup: yes
+
+- name: Restart SSH service
+  ansible.builtin.service:
+    name: sshd
+    state: restarted

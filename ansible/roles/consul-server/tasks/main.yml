@@ -1,0 +1,41 @@
+---
+- name: Write the Consul Agent CA Certificate (Public)
+  ansible.builtin.copy:
+    content: "{{ consul_agent_ca_content }}"
+    dest: "{{ consul_cert_dir }}/consul-agent-ca.pem"
+    owner: consul
+    group: consul
+    mode: '0644'
+  notify: Restart consul
+
+- name: Write the Server Certificate (Public)
+  ansible.builtin.copy:
+    content: "{{ consul_server_cert_content }}"
+    dest: "{{ consul_cert_dir }}/dc1-server-consul-{{ consul_node_index }}.pem"
+    owner: consul
+    group: consul
+    mode: '0644'
+  notify: Restart consul
+
+- name: Write the Server Private Key (Secret)
+  ansible.builtin.copy:
+    content: "{{ consul_server_key_content }}"
+    dest: "{{ consul_cert_dir }}/dc1-server-consul-{{ consul_node_index }}-key.pem"
+    owner: consul
+    group: consul
+    # CRITICAL: Secure permissions for the private key
+    mode: '0600'
+  notify: Restart consul
+  no_log: true
+
+- name: Configure Consul server
+  ansible.builtin.template:
+    src: consul_server.hcl.j2
+    dest: "{{ consul_config_dir }}/consul.hcl"
+  notify: Restart consul
+
+- name: Start and enable Consul service
+  ansible.builtin.systemd:
+    name: consul
+    state: started
+    enabled: yes

@@ -1,0 +1,28 @@
+node_name = "{{ inventory_hostname }}"
+data_dir = "{{ consul_data_dir }}"
+server = false
+bootstrap_expect = 0
+client_addr = "0.0.0.0"
+bind_addr = "{{ ansible_default_ipv4.address }}"
+advertise_addr = "{{ ansible_default_ipv4.address }}"  # optional: only needed if servers must see this client
+retry_join      = [
+{% for host in consul_cluster_hosts %}
+    "{{ host }}"{% if not loop.last %},{% endif %}
+{% endfor %}
+]
+
+log_level = "INFO"
+
+
+watches = [
+  {
+    type    = "service"
+    service = "web"
+    handler = "/usr/local/bin/haproxy-dpa-update.sh web web_backend"
+  },
+  {
+    type    = "service"
+    service = "ssh"
+    handler = "/usr/local/bin/haproxy-dpa-update.sh ssh ssh_backend"
+  }
+]

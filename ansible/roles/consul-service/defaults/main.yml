@@ -1,0 +1,17 @@
+---
+consul_config_dir: "/etc/consul.d"
+consul_data_dir: "/var/consul"
+consul_cert_dir: "{{ consul_config_dir}}/ssl"
+
+consul_version: "1.21.4"
+consul_server: "127.0.0.1"
+consul_addr: "http://{{ consul_server }}:8500"
+consul_service: "web"
+
+consul_service_name: name
+consul_service_port: 80
+
+consul_cluster_hosts:
+  - "10.1.0.77"
+  - "10.1.0.239"
+  - "10.1.0.147"

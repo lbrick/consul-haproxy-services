@@ -1,0 +1,18 @@
+---
+- name: Restart consul
+  service:
+    name: consul
+    state: restarted
+  become: true
+
+- name: Restart haproxy
+  service:
+    name: haproxy
+    state: restarted
+  become: true
+
+- name: Restart dataplaneapi
+  service:
+    name: dataplaneapi
+    state: restarted
+  become: true

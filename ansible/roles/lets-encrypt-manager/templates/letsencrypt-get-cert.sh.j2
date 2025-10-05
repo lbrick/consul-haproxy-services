@@ -1,0 +1,66 @@
+#!/bin/bash
+
+# Ensure at least one domain name is provided
+[[ $# -lt 1 ]] && echo "At least one domain name is needed as input." && exit 1
+
+# --- CONFIGURATION (UPDATE THESE LINES) ---
+
+# Path to the modern Certbot executable (e.g., installed via snap or package manager)
+# NOTE: If using 'snap', the path is usually /usr/bin/certbot (a symlink)
+# If using dnf/apt, it's usually just 'certbot'
+CERTBOT_TOOL="/usr/bin/certbot" 
+
+# Directory where Certbot puts the generated 'live' certs
+LE_LIVE_DIR="/etc/letsencrypt/live" # This is the standard path for modern Certbot
+
+# User account email (e.g., user@example.com)
+MAIL_ARG="-m {{ lets_encrypt_email }}"
+
+# Target directory for the concatenated certificate (HAProxy/Service store)
+SSL_DIR="{{ cert_store_dir }}"
+
+# --- SCRIPT LOGIC ---
+
+# Check if the Certbot tool exists
+if ! command -v "$CERTBOT_TOOL" &> /dev/null
+then
+    echo "ERROR: Certbot tool not found at $CERTBOT_TOOL."
+    echo "Please install Certbot using a modern method (Snap, dnf, apt, etc.)."
+    exit 1
+fi
+
+# Concat the requested domains
+DOMAINS=""
+for DOM in "$@"
+do
+    DOMAINS+=" -d $DOM"
+done
+
+# Set the domain for post-hook pathing (uses the first provided domain)
+MAIN_DOMAIN="$1"
+
+# The command to concatenate the full chain and private key, 
+# and then update Consul (as per your original script's logic)
+POST_HOOK_CMD="cat ${LE_LIVE_DIR}/${MAIN_DOMAIN}/fullchain.pem ${LE_LIVE_DIR}/${MAIN_DOMAIN}/privkey.pem > ${SSL_DIR}/${MAIN_DOMAIN}.crt && /usr/local/bin/letsencrypt-update-consul.sh ${MAIN_DOMAIN}.crt"
+
+
+# Create or renew certificate for the domain(s) supplied
+# Use 'certonly' for non-interactive certificate acquisition
+"$CERTBOT_TOOL" certonly \
+    --non-interactive \
+    --agree-tos \
+    --renew-by-default \
+    --standalone \
+    --preferred-challenges http \
+    --http-01-port 9876 \
+    --post-hook "$POST_HOOK_CMD" \
+    $DOMAINS \
+    $MAIL_ARG
+
+# Check the exit status of certbot
+if [ $? -eq 0 ]; then
+    echo "Successfully obtained/renewed certificate for $MAIN_DOMAIN."
+else
+    echo "Certbot failed to obtain/renew certificate."
+    exit 1
+fi

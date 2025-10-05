@@ -1,0 +1,44 @@
+#!/bin/bash
+# Triggered by Consul Agent via Watches updates the HAProxy
+# SSL certificates stored in the Consul's K/V store and
+# gracefully (HAP v1.7+) reloads the service
+set -e
+set -x
+set -o pipefail
+
+function sendAlert {
+    local msg="$@"
+    local RCPT=${LEVEL^^}
+    # Send email
+    echo "$msg" | mail -s "$msg" ${!RCPT}
+    [[ $? -eq 0 ]] && echo "$run - Email alert sent."
+}
+
+# Alerting
+MONITOR="{{ lets_encrypt_email }}"
+ALERT="$MONITOR" # space separated list of email addresses
+LEVEL="monitor"
+HOST=`hostname -f`
+HAP_SSL_DIR="{{ haproxy_cert_dir }}"
+ENC_ENV="TEST"
+
+# Loop through the Consul keys
+for CERT_FILE_NAME in $(/usr/local/bin/consul kv get -recurse -keys le/certs/)
+do
+    # Extract the base filename (e.g., "mycert.crt")
+    BASE_FILE_NAME=${CERT_FILE_NAME##*/}
+    
+    # Define the final PEM file path by replacing the existing extension with .pem
+    # Example: mycert.crt -> mycert.pem
+    DOMAIN_NAME=${BASE_FILE_NAME%.*}
+    FINAL_PEM_FILE="${HAP_SSL_DIR}/${DOMAIN_NAME}.pem"
+
+    # Download the combined content (Cert + Key + Chain) and save as the .pem file.
+    /usr/local/bin/consul kv get le/certs/${BASE_FILE_NAME} | base64 -d > ${FINAL_PEM_FILE} || FAIL=1    
+done
+
+# Reload HAProxy (to pick up the new .pem files)
+systemctl reload haproxy.service
+
+#[[ $FAIL ]] && { sendAlert "${ENC_ENV}: HAProxy certificates update via Consul failed!"; exit 1; } || \
+#{ sendAlert "${ENC_ENV}: HAProxy certificates updated and service reloaded."; exit 0; }

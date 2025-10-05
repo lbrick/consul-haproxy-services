@@ -1,0 +1,18 @@
+---
+haproxy_config_dir: "/etc/haproxy"
+haproxy_run_dir: "/run/haproxy"
+haproxy_cert_dir: "{{ haproxy_config_dir }}/ssl.d/"
+haproxy_ocsp_dir: "{{ haproxy_config_dir }}/ssl.ocsp"
+
+data_plane_version: "2.9.16"
+
+data_plane_user: "admin"
+data_plane_password: "adminpwd"
+
+lets_encrypt_manager_ip: "10.1.0.193"
+lets_encrypt_email: kahu.anderson@reannz.co.nz
+
+combined_cert_file: "{{ haproxy_cert_dir }}/haproxy-combined.pem"
+private_key_file: "/tmp/default.key"
+certificate_file: "/tmp/default.crt"
+csr_file: "/tmp/default.csr"

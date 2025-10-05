@@ -1,0 +1,6 @@
+---  
+- name: Install and Configure HAProxy
+  include_tasks: install-haproxy.yml
+
+- name: Install and Configure HAProxy Dataplane API
+  include_tasks: install-dataplane.yml

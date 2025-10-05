@@ -1,0 +1,14 @@
+environments/*/terraform/.terraform/*
+environments/*/inventory/*
+!environments/*/inventory/.gitkeep
+terraform.tfstate
+terraform.tfstate.backup
+.terraform.lock.hcl
+
+*_pool_id.txt
+
+variables.tf
+
+clouds.yaml
+
+*.pem

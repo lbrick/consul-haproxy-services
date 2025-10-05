@@ -1,0 +1,9 @@
+variable "environment" {
+    type = string
+    default = "test"
+}
+
+variable "network" {
+    type = string
+    default = "OPENSTACK_SDN_NETWORK"
+}

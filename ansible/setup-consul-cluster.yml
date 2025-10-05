@@ -1,0 +1,11 @@
+---
+- name: Setup Consul Cluster
+  hosts: consul_server
+  become: true
+  vars:
+    consul_agent_ca_content: "{{ lookup('file', '../super-secret/consul-agent-ca.pem') }}"
+    consul_server_key_content: "{{ lookup('file', '../super-secret/dc1-server-consul-{{ consul_node_index }}-key.pem') }}"
+    consul_server_cert_content: "{{ lookup('file', '../super-secret/dc1-server-consul-{{ consul_node_index }}.pem') }}"
+  roles:
+    - role: consul-binary
+    - role: consul-server

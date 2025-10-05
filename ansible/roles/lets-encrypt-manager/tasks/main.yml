@@ -1,0 +1,62 @@
+---
+- name: Install packages
+  ansible.builtin.package:
+    name: "{{ item }}"
+    state: present
+  loop:
+  - git
+  - jq
+  - curl
+  - certbot
+
+- name: Clone the letsencrypt repository
+  ansible.builtin.git:
+    repo: "{{ lets_encrypt_repo }}"
+    dest: "{{ lets_encrypt_dir }}"
+    version: 'HEAD'
+    clone: yes
+    update: yes
+
+- name: Ensure letsencrypt dirs exists
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: '0755'
+  loop:
+    - "{{ lets_encrypt_config_dir }}"
+    - "{{ lets_encrypt_live_dir }}"
+    - "{{ lets_encrypt_archive_dir }}"
+    - "{{ lets_encrypt_keys_dir }}"
+
+- name: Ensure cert-store dirs exists
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: '0740'
+  loop:
+    - "{{ cert_store_dir }}"
+
+- name: Install LE Manager scripts
+  ansible.builtin.template:
+    src: "{{ item }}"
+    dest: "/usr/local/bin/{{ item | regex_replace('\\.j2$', '') }}"
+    mode: '0755'
+  notify: Restart consul
+  with_items:
+    - letsencrypt-check-certs.sh.j2
+    - letsencrypt-get-cert.sh.j2
+    - letsencrypt-update-consul.sh.j2
+
+- name: Setup randomized Let's Encrypt certificate check
+  ansible.builtin.cron:
+    name: "Letsencrypt Cert Check with Delay"
+    user: "root"
+    minute: "15"
+    hour: "1"
+    day: "*"
+    month: "*"
+    weekday: "*"
+    job: 'sleep $(( (RANDOM\%900+1)*2 )) && /usr/local/bin/letsencrypt-check-certs.sh'
+    state: present

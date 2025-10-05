@@ -1,0 +1,24 @@
+export ENVIRONMENT_ROOT=$(dirname $(realpath ${BASH_SOURCE[0]:-${(%):-%x}}))
+echo "Setting ENVIRONMENT_ROOT to $ENVIRONMENT_ROOT"
+
+ENVIRONMENT_NAME=$(basename $ENVIRONMENT_ROOT)
+export PS1="${ENVIRONMENT_NAME}/ ${PS1}"
+
+export REPO_ROOT=$(realpath "$ENVIRONMENT_ROOT/../..")
+echo "Setting REPO_ROOT to $REPO_ROOT"
+
+export PKR_VAR_repo_root=$(realpath "$REPO_ROOT")
+echo "Setting PKR_VAR_repo_root to $PKR_VAR_repo_root"
+
+export TF_VAR_environment_root=$(realpath "$ENVIRONMENT_ROOT")
+echo "Setting TF_VAR_environment_root to $TF_VAR_environment_root"
+
+export PKR_VAR_environment_root=$(realpath "$ENVIRONMENT_ROOT")
+echo "Setting PKR_VAR_environment_root to $PKR_VAR_environment_root"
+
+export PKR_VAR_environment=$(basename $ENVIRONMENT_ROOT)
+echo "Setting PKR_VAR_environment to $PKR_VAR_environment"
+
+if [ -f "$ENVIRONMENT_ROOT/ansible.cfg" ]; then
+   export ANSIBLE_CONFIG=$ENVIRONMENT_ROOT/ansible.cfg
+fi

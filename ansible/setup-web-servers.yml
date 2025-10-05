@@ -1,0 +1,14 @@
+---
+- name: Setup Httpd consul Services
+  hosts: web_servers
+  become: true
+  vars:
+    consul_service: "web"
+    consul_service_name: "{{ inventory_hostname }}"
+    consul_service_port: 80
+    consul_agent_ca_content: "{{ lookup('file', '../super-secret/consul-agent-ca.pem') }}"
+
+  roles:
+    - role: web-service
+    - role: consul-binary
+    - role: consul-service

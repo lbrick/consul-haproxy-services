@@ -1,0 +1,31 @@
+---
+- name: Write the Consul Agent CA Certificate (Public)
+  ansible.builtin.copy:
+    content: "{{ consul_agent_ca_content }}"
+    dest: "{{ consul_cert_dir }}/consul-agent-ca.pem"
+    owner: consul
+    group: consul
+    mode: '0644'
+  notify: Restart consul
+
+- name: Template Consul config (client mode)
+  ansible.builtin.template:
+    src: consul_agent.hcl.j2
+    dest: "{{ consul_config_dir }}/consul.hcl"
+    owner: consul
+    group: consul
+    mode: '0644'
+  notify: Restart consul
+
+- name: Install Consul watch updater script
+  ansible.builtin.template:
+    src: haproxy-dpa-update.sh.j2
+    dest: /usr/local/bin/haproxy-dpa-update.sh
+    mode: '0755'
+  notify: Restart consul
+
+- name: Start and enable Consul service
+  ansible.builtin.systemd:
+    name: consul
+    state: started
+    enabled: yes

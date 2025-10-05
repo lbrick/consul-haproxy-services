@@ -1,0 +1,73 @@
+global
+    log /dev/log local0
+    log /dev/log local1 notice
+    stats socket /run/haproxy/admin.sock mode 660 level admin expose-fd listeners
+    stats timeout 30s
+    user haproxy
+    group haproxy
+    master-worker
+
+defaults
+    log     global
+    mode    http
+    option  httplog
+    option  dontlognull
+    timeout connect 5s
+    timeout client  50s
+    timeout server  50s
+
+userlist dataplaneapi
+    user admin insecure-password adminpwd
+
+# Stats endpoint
+listen stats
+    bind *:8404
+    stats enable
+    stats uri /stats
+    stats refresh 10s
+    stats admin if TRUE
+    timeout tarpit 30s
+
+# Frontend for web service
+frontend web_frontend
+    bind *:80
+    bind *:443 ssl crt {{ haproxy_cert_dir }} **accept-proxy** no-sslv3 ciphers ECDHE-RSA-AES128-GCM-SHA256:ECDHE-RSA-AES256-GCM-SHA384:ECDHE-RSA-CHACHA20-POLY1305
+
+    # LetsEncrypt challenge request
+    acl letsencrypt-request path_beg -i /.well-known/acme-challenge/
+    use_backend letsencrypt if letsencrypt-request
+
+    # Redirect HTTP to HTTPS
+    http-request redirect scheme https if !{ ssl_fc }
+
+    default_backend web_backend
+
+# Backend for LetsEncrypt challenge requests
+backend letsencrypt
+    mode http
+    server letsencrypt {{ lets_encrypt_manager_ip }}:9876
+
+# Backend for web service (servers managed via DPA)
+backend web_backend
+    mode http
+    balance roundrobin
+
+    option tcp-check           # enable TCP health checks
+    timeout check 3s           # timeout for the health check
+    
+    # initially empty; DPA will populate servers dynamically
+
+# Frontend for ssh service
+frontend ssh_frontend
+    bind *:22 **accept-proxy**
+    mode tcp
+    default_backend ssh_backend
+
+# Backend for ssh service (servers managed via DPA)
+backend ssh_backend
+    mode tcp
+    option tcp-check
+    tcp-check connect
+
+    #server lander-01 ${lander_01_internal_ip}:2222 check send-proxy
+    #server lander-02 ${lander_02_internal_ip}:2222 check send-proxy

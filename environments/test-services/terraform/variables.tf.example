@@ -1,0 +1,55 @@
+variable "environment" {
+    type = string
+    default = "test"
+}
+
+variable "network" {
+    type = string
+    default = "OPENSTACK_SDN_NETWORK"
+}
+
+variable "image_name" {
+    type = string
+    default = "nesi-rocky-9-upstream"
+}
+
+variable "instance_user" {
+    type = string
+    default = "rocky"
+}
+
+variable "instance_flavour" {
+    type = string
+    default = "balanced1.4cpu8ram"
+}
+
+variable "key_pair" {
+    type = string
+    default = "KEY_NAME_IN_OPENSTACK"
+}
+
+variable "local_key_file" {
+    type = string
+    default = "LOCAL_KEY_FILE"
+}
+
+variable "bastion_ip" {
+    type = string
+    description = "IP address of the bastion host"
+    default = "BASTION_IP" 
+}
+
+variable "freeipa_domain" {
+    type = string
+    default = "FREEIPA_DOMAIN"
+}
+
+variable "loadbalancer_80_pool_id" {
+    type = string
+    default = "Pool_ID_from_Openstack"
+}
+
+variable "loadbalancer_443_pool_id" {
+    type = string
+    default = "Pool_ID_from_Openstack"
+}

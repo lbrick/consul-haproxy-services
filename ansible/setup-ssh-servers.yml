@@ -1,0 +1,13 @@
+---
+- name: Setup ssh consul Services
+  hosts: ssh_servers
+  become: true
+  vars:
+    consul_service: "ssh"
+    consul_service_name: "{{ inventory_hostname }}"
+    consul_service_port: 22
+    consul_agent_ca_content: "{{ lookup('file', '../super-secret/consul-agent-ca.pem') }}"
+
+  roles:
+    - role: consul-binary
+    - role: consul-service

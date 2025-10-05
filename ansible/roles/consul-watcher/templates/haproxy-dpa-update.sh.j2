@@ -1,0 +1,82 @@
+#!/bin/bash
+set -euo pipefail
+
+# --- Accept arguments ---
+SERVICE_NAME="${1:-web}"        # Default to 'web' if not provided
+BACKEND="${2:-${SERVICE_NAME}_backend}"  # Default backend based on service name
+CONSUL_URL="${3:-http://127.0.0.1:8500/v1/catalog/service/$SERVICE_NAME}"
+HAPROXY_DPA_URL="${4:-http://127.0.0.1:5555/v2/services/haproxy/configuration}"
+HAPROXY_AUTH="${5:-admin:adminpwd}"
+LOGGER_TAG="haproxy-dpa-sync"
+LOCKFILE="/tmp/haproxy-update.lock"
+
+# --- Logging Function ---
+log() {
+    local message="$1"
+    echo "$message" >&2
+    logger -t "$LOGGER_TAG" "$message"
+}
+
+log "Starting HAProxy DPA sync for service '$SERVICE_NAME' and backend '$BACKEND'"
+
+while ! mkdir "$LOCKFILE" 2>/dev/null; do
+  sleep 1
+done
+
+# --- Fetch Consul and HAProxy Data ---
+CONSUL_SERVICES_JSON=$(curl -s "$CONSUL_URL")
+CONSUL_SERVER_IDS=$(echo "$CONSUL_SERVICES_JSON" | jq -r '.[].ServiceID' 2>/dev/null || true)
+HAPROXY_SERVER_NAMES=$(curl -s -u "$HAPROXY_AUTH" "$HAPROXY_DPA_URL/servers?backend=$BACKEND" | \
+                  jq -r '.data[].name' 2>/dev/null || true)
+
+# --- Delete stale servers ---
+if [ -n "$HAPROXY_SERVER_NAMES" ]; then
+    for HAPROXY_SERVER_NAME in $HAPROXY_SERVER_NAMES; do
+        if ! grep -q "^${HAPROXY_SERVER_NAME}$" <<< "$CONSUL_SERVER_IDS"; then
+            log "Deleting stale server '$HAPROXY_SERVER_NAME'..."
+            CFGVER=$(curl -s -u "$HAPROXY_AUTH" "$HAPROXY_DPA_URL/version")
+            DELETE_RESPONSE=$(curl -s -X DELETE -u "$HAPROXY_AUTH" \
+                "$HAPROXY_DPA_URL/servers/$HAPROXY_SERVER_NAME?backend=$BACKEND&version=$CFGVER")
+            if [ -n "$DELETE_RESPONSE" ] && echo "$DELETE_RESPONSE" | grep -q 'error'; then
+                log "ERROR deleting '$HAPROXY_SERVER_NAME': $DELETE_RESPONSE"
+            else
+                log "Successfully deleted '$HAPROXY_SERVER_NAME'."
+            fi
+        fi
+    done
+fi
+
+# --- Add/update active servers ---
+readarray -t PAYLOAD_ARRAY < <(
+    echo "$CONSUL_SERVICES_JSON" | jq -r '.[] |
+      {
+          name: .ServiceID,
+          address: .ServiceTaggedAddresses.lan.Address,
+          port: .ServiceTaggedAddresses.lan.Port,
+          check: "enabled",
+          inter: 5000,
+          rise: 2,
+          fall: 3
+      } + 
+      # Conditionally add the backup property
+      (if .ServiceMeta.role == "backup" then { backup: "enabled" } else {} end) 
+      | @json'
+)
+
+for PAYLOAD_JSON in "${PAYLOAD_ARRAY[@]}"; do
+    CFGVER=$(curl -s -u "$HAPROXY_AUTH" "$HAPROXY_DPA_URL/version")
+    SVC_ID=$(jq -r '.name' <<< "$PAYLOAD_JSON")
+    log "Adding/updating server: $SVC_ID (backup=$(jq -r '.backup' <<< "$PAYLOAD_JSON"))"
+    RESPONSE=$(curl -s -u "$HAPROXY_AUTH" -X POST -H "Content-Type: application/json" \
+        -d "$PAYLOAD_JSON" "$HAPROXY_DPA_URL/servers?backend=$BACKEND&version=$CFGVER")
+    if echo "$RESPONSE" | grep -q 'error'; then
+        log "ERROR submitting $SVC_ID: $RESPONSE"
+    else
+        log "Successfully submitted $SVC_ID to HAProxy DPA with version $CFGVER."
+    fi
+done
+
+log "HAProxy DPA sync completed for '$SERVICE_NAME'."
+
+# Ensure lock release
+trap 'rmdir "$LOCKFILE"' EXIT

@@ -1,0 +1,16 @@
+lets_encrypt_repo: https://github.com/letsencrypt/letsencrypt
+lets_encrypt_dir: /opt/letsencrypt
+
+lets_encrypt_config_dir: /etc/letsencrypt
+lets_encrypt_live_dir: "{{ lets_encrypt_config_dir }}/live"
+lets_encrypt_archive_dir: "{{ lets_encrypt_config_dir }}/archive"
+lets_encrypt_keys_dir: "{{ lets_encrypt_config_dir }}/keys"
+
+cert_store_dir: /etc/ssl/private/le
+
+lets_encrypt_email: kahu.anderson@reannz.co.nz
+
+
+# For consul auth via certs
+consul_config_dir: "/etc/consul.d"
+consul_cert_dir: "{{ consul_config_dir }}/ssl"

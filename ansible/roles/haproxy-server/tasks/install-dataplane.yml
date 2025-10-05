@@ -1,0 +1,18 @@
+---
+- name: Download HAProxy Data Plane API
+  ansible.builtin.get_url:
+    url: "https://github.com/haproxytech/dataplaneapi/releases/download/v{{ data_plane_version }}/dataplaneapi_{{ data_plane_version }}_linux_amd64.rpm"
+    dest: /tmp/dataplaneapi_{{ data_plane_version }}_linux_amd64.rpm
+    mode: '0755'
+
+- name: Install HAProxy Data Plane API
+  ansible.builtin.yum:
+    name: "/tmp/dataplaneapi_{{ data_plane_version }}_linux_amd64.rpm"
+    state: present
+    disable_gpg_check: yes
+
+- name: Enable and start HAProxy Data Plane API service
+  ansible.builtin.systemd:
+    name: dataplaneapi
+    state: started
+    enabled: yes

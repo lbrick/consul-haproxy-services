@@ -1,0 +1,70 @@
+---
+- name: Disable SELinux permanently and reboot
+  hosts: haproxy_server
+  become: true
+  tasks:
+        
+    - name: Set SELinux to disabled in config
+      lineinfile:
+        path: /etc/selinux/config
+        regexp: '^SELINUX='
+        line: 'SELINUX=disabled'
+        backup: yes
+      register: selinux_config
+
+    - name: Ensure SELinux is set to permissive for this session
+      command: setenforce 0
+      ignore_errors: yes
+      when: selinux_config.changed
+
+    - name: Reboot the server to apply SELinux change
+      reboot:
+        msg: "Rebooting to apply SELinux permanent disable"
+        reboot_timeout: 600
+      when: selinux_config.changed
+      
+    - name: Change SSH port to 2222 in sshd_config
+      lineinfile:
+        path: /etc/ssh/sshd_config
+        regexp: '^#?Port '
+        line: 'Port 2222'
+        state: present
+        backup: yes
+
+    - name: Restart SSH service
+      ansible.builtin.service:
+        name: sshd
+        state: restarted
+        enabled: true
+
+
+- name: Setup HAproxy Cluster
+  hosts: haproxy_server
+  become: true
+  vars:
+    ssh_ports: [22, 2222]
+    consul_agent_ca_content: "{{ lookup('file', '../super-secret/consul-agent-ca.pem') }}"
+  pre_tasks:
+
+    - name: Detect which SSH port is reachable
+      wait_for:
+        host: "{{ inventory_hostname }}"
+        port: "{{ item }}"
+        timeout: 2
+      register: port_result
+      failed_when: false
+      with_items: "{{ ssh_ports }}"
+
+    - name: Set the first reachable SSH port for this run
+      set_fact:
+        ansible_port: "{{ item.item }}"
+      when: item.elapsed is defined and ansible_port is not defined
+      with_items: "{{ port_result.results }}"
+
+    - name: Debug detected port
+      debug:
+        msg: "Using SSH port {{ ansible_port }}"
+  roles:
+    - role: consul-binary
+    - role: consul-watcher
+    - role: haproxy-server

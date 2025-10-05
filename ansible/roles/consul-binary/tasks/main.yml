@@ -1,0 +1,42 @@
+---
+- name: Create 'consul' group
+  ansible.builtin.group:
+    name: consul
+    state: present
+
+- name: Create 'consul' user
+  ansible.builtin.user:
+    name: consul
+    group: consul
+    system: yes  # Create as a system user
+    shell: /sbin/nologin
+    comment: "Consul system user"
+    create_home: no
+    
+- name: Install unzip package
+  ansible.builtin.package:
+    name: unzip
+    state: present
+
+- name: Download and unpack Consul
+  ansible.builtin.unarchive:
+    src: "https://releases.hashicorp.com/consul/{{ consul_version }}/consul_{{ consul_version }}_linux_amd64.zip"
+    dest: /usr/local/bin/
+    remote_src: yes
+    creates: /usr/local/bin/consul
+
+- name: Create Consul directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: consul
+    group: consul
+  with_items:
+    - "{{ consul_config_dir }}"
+    - "{{ consul_data_dir }}"
+    - "{{ consul_cert_dir }}"
+
+- name: Configure systemd service for Consul
+  ansible.builtin.template:
+    src: consul.service.j2
+    dest: /etc/systemd/system/consul.service

@@ -1,0 +1,16 @@
+---
+- name: Setup LetsEncrypt Manager
+  hosts: le_manager
+  become: true
+  vars:
+    is_consul_server: false
+    enable_https: true
+    consul_node_index: "manager"
+    consul_agent_ca_content: "{{ lookup('file', '../super-secret/consul-agent-ca.pem') }}"
+    consul_server_key_content: "{{ lookup('file', '../super-secret/dc1-server-consul-manager-key.pem') }}"
+    consul_server_cert_content: "{{ lookup('file', '../super-secret/dc1-server-consul-manager.pem') }}"
+
+  roles:
+    - role: consul-binary
+    - role: consul-server
+    - role: lets-encrypt-manager

@@ -1,0 +1,39 @@
+node_name = "{{ inventory_hostname }}"
+data_dir = "{{ consul_data_dir }}"
+server = false
+bootstrap_expect = 0
+client_addr = "0.0.0.0"
+bind_addr = "{{ ansible_default_ipv4.address }}"
+advertise_addr = "{{ ansible_default_ipv4.address }}"  # optional: only needed if servers must see this client
+retry_join      = [
+{% for host in consul_cluster_hosts %}
+    "{{ host }}"{% if not loop.last %},{% endif %}
+{% endfor %}
+]
+
+log_level = "INFO"
+
+verify_incoming = true
+verify_outgoing = true
+verify_server_hostname = true
+ca_file = "{{ consul_cert_dir }}/consul-agent-ca.pem"
+
+auto_encrypt = {
+  tls = true
+}
+
+{% if services is defined and services|length > 0 %}
+watches = [
+{% for service in services %}
+  {
+    type    = "{{ service.type }}"
+    {% if service.type == "service" %}
+    service = "{{ service.catalog }}"
+    {% elif service.type == "keyprefix" %}
+    prefix = "{{ service.catalog }}"
+    {% endif %}
+    handler = "{{ service.handler }}"
+  }{% if not loop.last %},{% endif %}
+{% endfor %}
+]
+{% endif %}

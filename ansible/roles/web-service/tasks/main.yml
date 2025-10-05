@@ -1,0 +1,21 @@
+---
+- name: Install httpd client package
+  dnf:
+    name:
+      - httpd
+    state: present
+    update_cache: true
+
+- name: Ensure httpd is running and enabled
+  ansible.builtin.service:
+    name: httpd
+    state: started
+    enabled: true
+
+- name: Create index.html with hostname
+  ansible.builtin.template:
+    src: hostname.html.j2
+    dest: "/var/www/html/index.html"
+    owner: apache
+    group: apache
+    mode: '0644'

@@ -1,0 +1,113 @@
+---
+- name: Install HAProxy packages
+  ansible.builtin.package:
+    name: "{{ item }}"
+    state: present
+  loop:
+  - haproxy
+  - socat
+  - jq
+  - curl
+  - policycoreutils-python-utils
+  - unzip
+  - python3-cryptography
+  - wget
+
+- name: Ensure HAProxy dirs exists
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: '0755'
+  loop:
+    - "{{ haproxy_run_dir }}"
+    - "{{ haproxy_config_dir }}"
+    - "{{ haproxy_cert_dir }}"
+    - "{{ haproxy_ocsp_dir }}"
+
+- name: Generate HAProxy config file
+  ansible.builtin.template:
+    src: haproxy.cfg.j2
+    dest: "{{ haproxy_config_dir }}/haproxy.cfg"
+    owner: root
+    group: root
+    mode: '0644'
+  notify:
+    - Restart haproxy
+    - Restart consul
+
+- name: Check if HAProxy stats port exists in SELinux
+  ansible.builtin.command: semanage port -l
+  register: selinux_ports
+
+- name: Add HAProxy stats port to SELinux if missing
+  ansible.builtin.command: semanage port -a -t http_port_t -p tcp 8404
+  when: "'8404' not in selinux_ports.stdout"
+  notify:
+    - Restart haproxy
+    - Restart consul
+
+- name: Check for .pem files inside the {{ haproxy_cert_dir }} directory
+  ansible.builtin.find:
+    paths: "{{ haproxy_cert_dir }}"
+    patterns: "*.pem"
+    recurse: false
+  register: cert_files_found
+
+- name: Display status (for debugging)
+  ansible.builtin.debug:
+    msg: "Found {{ cert_files_found.files | length }} existing .pem files. Generating a self-signed cert if this is 0."
+
+- name: 3. Create a self-signed key and certificate if no .pem files are found
+  when: cert_files_found.files | length == 0
+  block:
+
+    - name: Generate a private key
+      community.crypto.openssl_privatekey:
+        path: "{{ private_key_file }}"
+        size: 2048
+        mode: '0600'
+
+    - name: Generate an OpenSSL Certificate Signing Request
+      community.crypto.openssl_csr:
+        path: "{{ csr_file}}"
+        privatekey_path: "{{ private_key_file }}"
+        common_name: "{{ inventory_hostname }}"
+
+    - name: Generate a self-signed certificate
+      community.crypto.x509_certificate:
+        path: "{{ certificate_file }}"
+        privatekey_path: "{{ private_key_file }}"
+        csr_path: "{{ csr_file}}"
+        provider: selfsigned
+
+    - name: Combine the key and certificate for HAProxy
+      ansible.builtin.shell:
+        cmd: "cat {{ certificate_file }} {{ private_key_file }} > {{ combined_cert_file }}"
+      changed_when: true
+      # Note: The 'notify' handler below ensures HAProxy restarts if a new cert is generated
+      notify: Restart haproxy
+
+- name: Install HAproxy scripts
+  ansible.builtin.template:
+    src: "{{ item }}"
+    dest: "/usr/local/bin/{{ item | regex_replace('\\.j2$', '') }}"
+    mode: '0755'
+  notify: Restart consul
+  with_items:
+    - haproxy-consul-certs-handler.sh.j2
+    - ocsp_update.sh.j2
+
+- name: Setup daily OCSP update script
+  ansible.builtin.cron:
+    name: "System Cleanup"
+    user: "root"
+    minute: "0"
+    hour: "3"
+    job: "/usr/local/bin/ocsp_update.sh > /dev/null 2>&1"
+    state: present
+
+- name: Enable and start HAProxy service
+  ansible.builtin.systemd:
+    name: haproxy
+    state: started
+    enabled: yes

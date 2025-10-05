@@ -1,0 +1,16 @@
+---
+consul_config_dir: "/etc/consul.d"
+consul_data_dir: "/var/consul"
+consul_cert_dir: "{{ consul_config_dir}}/ssl"
+
+consul_node_name: "{{ inventory_hostname }}"
+consul_node_index: "{{ groups['consul_server'].index(inventory_hostname) }}"
+
+is_consul_server: true
+enable_https: false
+consul_cluster_count: "{{ groups['consul_server'] | default([]) | length }}"
+
+consul_cluster_hosts:
+  - "10.1.0.77"
+  - "10.1.0.239"
+  - "10.1.0.147"
