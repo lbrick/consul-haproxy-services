@@ -1,0 +1,91 @@
+curl http://10.1.0.110:8500/v1/agent/members | jq
+
+curl http://10.1.0.110:8500/v1/health/state/any | jq
+
+
+consul catalog services
+
+consul members
+
+consul operator raft list-peers
+
+consul catalog nodes -detailed
+
+consul info | grep leader
+
+consul tls ca create -domain=consul
+consul tls cert create -server -dc=dc1 -domain=consul
+
+=====
+Example: register a service named web on port 8080 with a health check.
+
+curl --request PUT \
+     --data '{
+       "Name": "web",
+       "ID": "web-1",
+       "Address": "10.0.0.5",
+       "Port": 8080,
+       "Tags": ["primary", "v1"],
+       "Check": {
+         "HTTP": "http://10.0.0.5:8080/health",
+         "Interval": "10s",
+         "Timeout": "1s"
+       }
+     }' \
+     http://10.1.0.110:8500/v1/agent/service/register
+
+Deregister services
+curl --request PUT http://127.0.0.1:8500/v1/agent/service/deregister/web-2
+
+Example: add a key app/config/db_user with value admin.
+
+curl --request PUT \
+     --data 'admin' \
+     http://10.1.0.110:8500/v1/kv/app/config/db_user
+
+Check it was stored:
+
+curl http://10.1.0.110:8500/v1/kv/app/config/db_user?raw
+
+
+
+Bonus: list all keys
+curl http://10.1.0.110:8500/v1/kv/?keys
+
+
+======== HAProxy Dataplane
+
+$ curl -u dataplaneapi:mypassword \
+       -H 'Content-Type: application/json' \
+       -d '{
+             "address": "192.168.50.21",
+             "port": 8500,
+             "enabled": true,
+             "retry_timeout": 10
+           }' http://192.168.50.20:5555/v2/service_discovery/consul
+
+
+journalctl -t haproxy-dpa-sync -f
+
+[root@test-web-02 rocky]# cat web-service.json 
+{
+  "Node": "test-web-02",
+  "Address": "10.1.0.107",
+  "Service": {
+    "Service": "web",
+    "ID": "web-2",
+    "Address": "10.1.0.107",
+    "Port": 80,
+    "Tags": ["primary", "v1"]
+  }
+}
+curl --request PUT --data @web-service.json http://10.1.0.110:8500/v1/catalog/register
+
+
+[root@test-web-02 rocky]# cat deregister-web-service.json 
+{
+  "Node": "test-web-02",
+  "Address": "10.1.0.107",
+  "ServiceID": "web-2"
+}
+curl --request PUT --data @deregister-web-service.json http://10.1.0.110:8500/v1/catalog/deregister

@@ -1,0 +1,27 @@
+---
+- name: Install required packages
+  dnf:
+    name: dnf-plugins-core
+    state: present
+
+- name: Add HashiCorp repo
+  command: dnf config-manager --add-repo https://rpm.releases.hashicorp.com/RHEL/hashicorp.repo
+  args:
+    creates: /etc/yum.repos.d/hashicorp.repo
+
+- name: Install Vault
+  dnf:
+    name: vault
+    state: present
+
+- name: Create directories
+  file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ vault_user }}"
+    group: "{{ vault_group }}"
+    mode: 0750
+  loop:
+    - "{{ vault_config_dir }}"
+    - "{{ vault_log_dir }}"
+    - "{{ vault_tls_dir }}"

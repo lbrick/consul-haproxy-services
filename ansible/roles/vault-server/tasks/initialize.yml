@@ -1,0 +1,83 @@
+---
+- name: Check if Vault is initialized
+  uri:
+    url: "https://127.0.0.1:8200/v1/sys/init"
+    method: GET
+    validate_certs: no
+    status_code: [200]
+  register: vault_init_status
+  run_once: true
+
+- name: Initialize Vault (if not initialized)
+  uri:
+    url: "https://127.0.0.1:8200/v1/sys/init"
+    method: PUT
+    validate_certs: no
+    body:
+      secret_shares: 1
+      secret_threshold: 1
+    body_format: json
+  register: vault_init_result
+  when: not vault_init_status.json.initialized
+  run_once: true
+
+- name: Ensure unseal key is saved to file (if just initialized)
+  copy:
+    content: "{{ vault_init_result.json['keys'][0] }}"
+    dest: /etc/vault.d/unseal.key
+    owner: root
+    group: root
+    mode: '0600'
+  when: vault_init_result.json is defined
+  run_once: true
+
+- name: Save Root Token to file (on Vault Server)
+  copy:
+    content: "{{ vault_init_result.json['root_token'] }}"
+    dest: /etc/vault.d/root.token
+    owner: root
+    group: root
+    mode: '0600'
+  when: vault_init_result.json is defined
+  run_once: true
+
+- name: Load Vault unseal key from file (for subsequent runs)
+  slurp:
+    src: /etc/vault.d/unseal.key
+  register: vault_unseal_file
+  # Only need to slurp if we didn't JUST initialize it
+  when: vault_init_status.json.initialized
+  ignore_errors: true
+  run_once: true
+
+- name: Unify Unseal Key Variable
+  set_fact:
+    # Use the key from the API result if just initialized, 
+    # otherwise use the slurped file content.
+    vault_unseal_key: >-
+      {{ 
+        vault_init_result.json['keys'][0] if (vault_init_result.json is defined) 
+        else (vault_unseal_file.content | b64decode) 
+      }}
+  run_once: true
+  # Only run this if we have a source for the key
+  when: (vault_init_result.json is defined) or (vault_unseal_file.content is defined)
+
+- name: Check if Vault is sealed
+  uri:
+    url: "https://127.0.0.1:8200/v1/sys/seal-status"
+    method: GET
+    validate_certs: no
+  register: vault_seal_status
+
+- name: Unseal Vault
+  uri:
+    url: "https://127.0.0.1:8200/v1/sys/unseal"
+    method: PUT
+    validate_certs: no
+    body:
+      key: "{{ vault_unseal_key }}"
+    body_format: json
+  when: 
+    - vault_seal_status.json.sealed
+    - vault_unseal_key is defined

@@ -1,0 +1,39 @@
+---
+- name: Generate Vault private key
+  command: >
+    openssl genrsa -out {{ vault_tls_dir }}/vault.key 4096
+  args:
+    creates: "{{ vault_tls_dir }}/vault.key"
+
+- name: Generate self-signed certificate
+  command: >
+    openssl req -x509 -new -nodes -key {{ vault_tls_dir }}/vault.key
+    -sha256 -days 365
+    -out {{ vault_tls_dir }}/vault.crt
+    -subj "/CN={{ ansible_host }}"
+  args:
+    creates: "{{ vault_tls_dir }}/vault.crt"
+  notify: restart vault
+
+- name: Fix TLS permissions
+  file:
+    path: "{{ vault_tls_dir }}/vault.key"
+    owner: "{{ vault_user }}"
+    group: "{{ vault_group }}"
+    mode: 0640
+
+- name: Fix cert permissions
+  file:
+    path: "{{ vault_tls_dir }}/vault.crt"
+    owner: "{{ vault_user }}"
+    group: "{{ vault_group }}"
+    mode: 0644
+
+- name: Deploy vault.hcl template
+  template:
+    src: vault.hcl.j2
+    dest: "{{ vault_config_dir }}/vault.hcl"
+    owner: "{{ vault_user }}"
+    group: "{{ vault_group }}"
+    mode: 0640
+  notify: restart vault

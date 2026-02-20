@@ -1,0 +1,37 @@
+---
+- name: List all Consul ACL policies
+  uri:
+    url: "http://127.0.0.1:8500/v1/acl/policies"
+    method: GET
+    headers:
+      X-Consul-Token: "{{ consul_bootstrap_token }}"
+    return_content: yes
+  register: consul_policies
+  run_once: true
+
+- name: Check if vault-policy exists
+  set_fact:
+    vault_policy_exists: "{{ consul_policies.json | selectattr('Name','equalto','vault-policy') | list | length > 0 }}"
+  run_once: true
+
+- name: Create vault-policy if missing
+  uri:
+    url: "http://127.0.0.1:8500/v1/acl/policy"
+    method: POST
+    headers:
+      X-Consul-Token: "{{ consul_bootstrap_token }}"
+    body_format: json
+    body:
+      Name: "vault-policy"
+      Description: "Vault storage + service registration policy"
+      Rules: |
+        key_prefix "vault/" {
+          policy = "write"
+        }
+
+        service "vault" {
+          policy = "write"
+        }
+    status_code: 200
+  when: not vault_policy_exists
+  run_once: true

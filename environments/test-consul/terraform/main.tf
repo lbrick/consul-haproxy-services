@@ -13,7 +13,7 @@ module "consul_vpn_secgroup" {
             cidr = "10.1.0.0/24"
         },
         {
-            ports = [8300,8301,8302,8500,8600]
+            ports = [8201,8300,8301,8302,8500,8600]
             protocol = "tcp"
             cidr = "10.1.0.0/24"
         },
@@ -21,6 +21,11 @@ module "consul_vpn_secgroup" {
             ports = [22]
             protocol = "tcp"
             cidr = "10.1.0.19/32"
+        },
+        {
+            ports = [8200]
+            protocol = "tcp"
+            cidr = "0.0.0.0/0"
         }
     ]
 }

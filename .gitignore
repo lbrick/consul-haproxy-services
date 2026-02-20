@@ -12,3 +12,5 @@ variables.tf
 clouds.yaml
 
 *.pem
+super-secret/dont-commit
+super-secret/vault_ssh_ca.pub

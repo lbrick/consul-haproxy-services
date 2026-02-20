@@ -8,6 +8,12 @@
     consul_service_port: 22
     consul_agent_ca_content: "{{ lookup('file', '../super-secret/consul-agent-ca.pem') }}"
 
+    consul_cluster_hosts:
+      - "10.1.0.218"
+      - "10.1.0.177"
+      - "10.1.0.80"
+
   roles:
     - role: consul-binary
     - role: consul-service
+    - role: ssh-setup

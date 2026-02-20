@@ -1,0 +1,17 @@
+storage "consul" {
+  address = "{{ consul_address }}"
+  path    = "vault/"
+  token   = "{{ vault_consul_secret_id }}"
+}
+
+listener "tcp" {
+  address         = "0.0.0.0:{{ vault_port }}"
+  tls_cert_file   = "{{ vault_tls_dir }}/vault.crt"
+  tls_key_file    = "{{ vault_tls_dir }}/vault.key"
+}
+
+api_addr     = "https://{{ ansible_host }}:{{ vault_port }}"
+cluster_addr = "https://{{ ansible_host }}:8201"
+
+ui = true
+disable_mlock = true

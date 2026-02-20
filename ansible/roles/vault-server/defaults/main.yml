@@ -1,0 +1,18 @@
+---
+vault_version: latest
+vault_config_dir: /etc/vault.d
+vault_tls_dir: /etc/vault.d/tls
+vault_log_dir: /var/log/vault
+vault_user: vault
+vault_group: vault
+vault_port: 8200
+
+consul_address: "127.0.0.1:8500"
+
+oidc_discovery_url: ""
+oidc_client_id: ""
+oidc_client_secret: ""
+default_role: ""
+
+consul_bootstrap_token: ""
+

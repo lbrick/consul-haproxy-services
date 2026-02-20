@@ -1,0 +1,20 @@
+---
+- name: Get Consul leader
+  uri:
+    url: "http://127.0.0.1:8500/v1/status/leader"
+    method: GET
+  register: consul_leader_raw
+  run_once: true
+
+- name: Extract leader IP
+  set_fact:
+    consul_leader_ip: "{{ consul_leader_raw.json | regex_replace('\"', '') | regex_replace(':8300', '') }}"
+  run_once: true
+
+- import_tasks: policy.yml
+- import_tasks: token.yml
+- import_tasks: install.yml
+- import_tasks: config.yml
+- import_tasks: service.yml
+- import_tasks: initialize.yml
+- import_tasks: enable-ssh.yml

@@ -1,0 +1,27 @@
+---
+- name: Ensure vault systemd service exists
+  copy:
+    dest: /etc/systemd/system/vault.service
+    content: |
+      [Unit]
+      Description=Vault service
+      Requires=network-online.target
+      After=network-online.target
+
+      [Service]
+      User={{ vault_user }}
+      Group={{ vault_group }}
+      ExecStart=/usr/bin/vault server -config={{ vault_config_dir }}/vault.hcl
+      ExecReload=/bin/kill -HUP $MAINPID
+      Restart=on-failure
+      LimitNOFILE=65536
+
+      [Install]
+      WantedBy=multi-user.target
+  notify: restart vault
+
+- name: Enable and start vault
+  systemd:
+    name: vault
+    enabled: true
+    state: started

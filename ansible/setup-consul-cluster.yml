@@ -9,3 +9,4 @@
   roles:
     - role: consul-binary
     - role: consul-server
+    - role: vault-server

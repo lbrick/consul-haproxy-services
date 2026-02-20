@@ -12,6 +12,6 @@ consul_service_name: name
 consul_service_port: 80
 
 consul_cluster_hosts:
-  - "10.1.0.77"
-  - "10.1.0.239"
-  - "10.1.0.147"
+  - "10.1.0.218"
+  - "10.1.0.177"
+  - "10.1.0.80"

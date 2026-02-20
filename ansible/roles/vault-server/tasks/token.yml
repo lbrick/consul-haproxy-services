@@ -1,0 +1,49 @@
+---
+- name: Get list of Consul ACL tokens via API
+  uri:
+    url: "http://127.0.0.1:8500/v1/acl/tokens"
+    method: GET
+    headers:
+      X-Consul-Token: "{{ consul_bootstrap_token }}"
+  register: consul_tokens
+  run_once: true
+
+- name: Initialize vault_consul_secret_id as null
+  set_fact:
+    vault_consul_secret_id: null
+  run_once: true
+
+- name: Find existing Vault token in the list
+  set_fact:
+    vault_consul_secret_id: "{{ item.SecretID }}"
+  loop: "{{ consul_tokens.json | default([]) }}"
+  # This check looks deep into the list of policies for each token
+  when: 
+    - item.Policies is defined
+    - "'vault-policy' in (item.Policies | map(attribute='Name') | list)"
+  run_once: true
+
+- name: Create Vault storage token if none was found
+  uri:
+    url: "http://127.0.0.1:8500/v1/acl/token"
+    method: PUT
+    headers:
+      X-Consul-Token: "{{ consul_bootstrap_token }}"
+    body_format: json
+    body:
+      Description: "Vault Storage Token"
+      Policies:
+        - Name: "vault-policy"
+    status_code: 200
+  register: newly_created_token
+  # Only run if the previous loop didn't find anything
+  when: vault_consul_secret_id is none
+  run_once: true
+
+- name: Capture new SecretID if created
+  set_fact:
+    vault_consul_secret_id: "{{ newly_created_token.json.SecretID }}"
+  when: 
+    - vault_consul_secret_id is none
+    - newly_created_token.json is defined
+  run_once: true

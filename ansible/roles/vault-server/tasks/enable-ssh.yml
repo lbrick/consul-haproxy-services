@@ -1,0 +1,145 @@
+---
+- name: Load Root Token from file
+  slurp:
+    src: /etc/vault.d/root.token
+  register: slurped_token
+  run_once: true
+
+- name: Set Vault Token variable
+  set_fact:
+    vault_root_token: "{{ slurped_token.content | b64decode }}"
+  run_once: true
+
+- name: Enable SSH Secrets Engine
+  uri:
+    url: "https://127.0.0.1:8200/v1/sys/mounts/ssh-client-signer"
+    method: POST
+    headers:
+      X-Vault-Token: "{{ vault_root_token }}"
+    body_format: json
+    body:
+      type: "ssh"
+    validate_certs: no
+    status_code: [204, 400] # 400 if already mounted
+  register: mount_ssh
+  run_once: true
+
+- name: Generate Vault SSH CA Key
+  uri:
+    url: "https://127.0.0.1:8200/v1/ssh-client-signer/config/ca"
+    method: POST
+    headers:
+      X-Vault-Token: "{{ vault_root_token }}"
+    body_format: json
+    body:
+      generate_signing_key: true
+    validate_certs: no
+    # Add 400 to the allowed status codes
+    status_code: [200, 204, 400]
+  register: ca_key_gen
+  # Optional: Fail only if it's a 400 error OTHER than "already configured"
+  failed_when: >
+    ca_key_gen.status == 400 and 
+    "already configured" not in ca_key_gen.json.errors[0]
+  run_once: true
+
+- name: Create SSH Role for Users
+  uri:
+    url: "https://127.0.0.1:8200/v1/ssh-client-signer/roles/ansible-user-role"
+    method: POST
+    headers:
+      X-Vault-Token: "{{ vault_root_token }}"
+    body_format: json
+    body:
+      key_type: "ca"
+      allow_user_certificates: true
+      allowed_users: "*"          # In prod, list specific users like "rocky"
+      default_extensions:
+        permit-pty: ""
+      max_ttl: "30m"
+    validate_certs: no
+    status_code: [200, 204]
+  run_once: true
+
+- name: Fetch Vault SSH CA Public Key
+  uri:
+    url: "https://127.0.0.1:8200/v1/ssh-client-signer/public_key"
+    method: GET
+    return_content: yes
+    validate_certs: no
+  register: vault_ca_key_response
+  run_once: true
+
+- name: Write CA Public Key to local directory
+  copy:
+    content: "{{ vault_ca_key_response.content }}"
+    dest: "../super-secret/vault_ssh_ca.pub"
+  delegate_to: localhost
+  run_once: true
+
+- name: Also write CA Public Key to Vault Server config dir
+  copy:
+    content: "{{ vault_ca_key_response.content }}"
+    dest: "/etc/vault.d/ssh_ca.pub"
+    owner: vault
+    group: vault
+    mode: '0644'
+
+- name: Enable OIDC Auth Method
+  uri:
+    url: "https://127.0.0.1:8200/v1/sys/auth/oidc"
+    method: POST
+    headers: { "X-Vault-Token": "{{ vault_root_token }}" }
+    body: { "type": "oidc" }
+    body_format: json
+    validate_certs: no
+    status_code: [204, 400]
+  run_once: true
+
+- name: Configure OIDC Method
+  uri:
+    url: "https://127.0.0.1:8200/v1/auth/oidc/config"
+    method: POST
+    headers: { "X-Vault-Token": "{{ vault_root_token }}" }
+    body:
+      oidc_discovery_url: "{{ oidc_discovery_url }}"
+      oidc_client_id: "{{ oidc_client_id }}"
+      oidc_client_secret: "{{ oidc_client_secret }}"
+      default_role: "{{ default_role }}"
+    body_format: json
+    validate_certs: no
+    status_code: [200, 204]
+  run_once: true
+
+- name: Create OIDC Role for SSH Access
+  uri:
+    url: "https://127.0.0.1:8200/v1/auth/oidc/role/ssh-user-role"
+    method: POST
+    headers: { "X-Vault-Token": "{{ vault_root_token }}" }
+    body:
+      user_claim: "sub"
+      allowed_redirect_uris: 
+        - "http://localhost:8250/oidc/callback"
+        - "https://127.0.0.1:8200/ui/vault/auth/oidc/oidc/callback"
+      policies: ["ssh-signing-policy"]
+      oidc_scopes: ["openid", "profile", "email"]
+      ttl: "1h"
+    body_format: json
+    validate_certs: no
+    status_code: [200, 204]
+  run_once: true
+
+- name: Create SSH Signing Policy
+  uri:
+    url: "https://127.0.0.1:8200/v1/sys/policy/ssh-signing-policy"
+    method: PUT
+    headers: { "X-Vault-Token": "{{ vault_root_token }}" }
+    body:
+      policy: |
+        path "ssh-client-signer/sign/ansible-user-role" {
+          capabilities = ["update"]
+        }
+    body_format: json
+    validate_certs: no
+    status_code: [200, 204]
+  run_once: true

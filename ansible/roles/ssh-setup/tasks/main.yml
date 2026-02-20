@@ -1,0 +1,15 @@
+- name: Ensure SSH CA Public Key is present
+  copy:
+    # Assuming you saved this locally on the control node earlier
+    src: "../super-secret/vault_ssh_ca.pub"
+    dest: "/etc/ssh/trusted-user-ca-keys.pem"
+    owner: root
+    group: root
+    mode: '0644'
+
+- name: Enable TrustedUserCAKeys in sshd_config
+  lineinfile:
+    path: /etc/ssh/sshd_config
+    line: "TrustedUserCAKeys /etc/ssh/trusted-user-ca-keys.pem"
+    state: present
+  notify: Restart SSHD

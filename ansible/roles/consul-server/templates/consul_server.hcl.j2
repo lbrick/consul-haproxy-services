@@ -48,3 +48,7 @@ key_file = "{{ consul_cert_dir }}/dc1-server-consul-{{ consul_node_index }}-key.
 auto_encrypt {
   {{ auto_encrypt_setting }}
 }
+
+acl {
+  enabled = true
+}
